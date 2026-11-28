@@ -2638,7 +2638,15 @@ async function writeFile(){if(!fh)return;if(state.imgsMissing)throw new Error('i
 function fileSaveSoon(){clearTimeout(fileTimer);setSave('saving',fh?'Gemt i '+fh.name:'Gemmer…');fileTimer=setTimeout(async()=>{if(fileBusy){fileSaveSoon();return}fileBusy=true;try{await writeFile();setFileStatus()}catch(e){fh=null;setSave('warn','Kunne ikke gemme i filen – klik for at vælge igen')}fileBusy=false},700)}
 let _fileMode=null;
 function setFileStatus(){const m=fh?'file':pendingHandle?'pending':'none';if(_fileMode!==null&&m!==_fileMode){_fileMode=m;const ae=document.activeElement;if(!(ae&&$('right-body').contains(ae)&&ae.matches('input,textarea,select')))renderRight()}_fileMode=m;if(fh)setSave('ok','Gemt i '+fh.name);else if(pendingHandle)setSave('warn','Klik for at fortsætte i '+pendingHandle.name);else setSave('warn',fsOK?'Kun i browseren – klik for at gemme i en fil':'Kun i browseren – husk „Gem projektfil“')}
-async function fileConnect(){
+/* hjælpetekst før gem-vinduet: filen skal ligge i OneDrive, så telefonvisningen kan finde den */
+function fileConnect(){
+  if(!fsOK||state.imgsMissing)return fileConnectNow();
+  openModal(`<div class="modal-h"><div><h2>Gem dit arbejde i en fil</h2></div><button type="button" class="btn ghost icon" data-close aria-label="Luk">✕</button></div>
+  <div class="modal-b" style="display:grid;gap:10px;font-size:15px;line-height:1.5"><p style="margin:0">Vælg din <b>OneDrive-mappe</b> i vinduet, der åbner – fx <b>OneDrive - NEXT</b>. Så gemmer appen automatisk dertil, og du kan også se skemaet på din telefon.</p><p style="margin:0;color:var(--muted);font-size:13.5px">Gem ikke på skrivebordet, medmindre dit skrivebord ligger i OneDrive.</p></div>
+  <div class="modal-f"><button type="button" class="btn" data-close>Annullér</button><button type="button" class="btn primary" id="fc-go">Vælg placering</button></div>`);
+  $('fc-go').onclick=()=>{closeModal();fileConnectNow()};
+}
+async function fileConnectNow(){
   if(!fsOK){toast('Denne browser kan ikke gemme direkte i en fil. Brug Chrome eller Edge, eller „Gem projektfil“.');return}
   if(state.imgsMissing){toast('Åbn først din arbejdsfil (Filer → Åbn arbejdsfil) – billederne ligger i den');return}
   try{fh=await window.showSaveFilePicker({suggestedName:'Regnbueskema.json',types:WS_TYPES});pendingHandle=null;await kvSet('fh',fh);await writeFile();setFileStatus();toast('Autogem er slået til')}catch(e){if(e&&e.name!=='AbortError')toast('Filen kunne ikke åbnes')}
