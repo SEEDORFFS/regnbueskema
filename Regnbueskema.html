@@ -172,7 +172,7 @@ textarea{resize:vertical;min-height:64px;width:100%}
 .sched.v-print{min-width:0;padding:12px 16px 28px}
 .printwrap{max-width:1180px;margin:0 auto;display:grid;gap:8px}
 .printnote{font-size:12.5px;color:var(--muted)}
-.paper{background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.18),0 8px 28px rgba(0,0,0,.16);line-height:0}
+.paper{max-width:100%;justify-self:center;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.18),0 8px 28px rgba(0,0,0,.16);line-height:0}
 .paper canvas{width:100%;display:block;border-radius:4px}
 .wk{display:grid;grid-template-columns:var(--tagw) repeat(var(--cols,5),minmax(0,1fr));gap:6px;margin-bottom:10px}
 .wk.nonteach .day-b{opacity:.92}
@@ -506,7 +506,7 @@ body.resizing,body.resizing *{cursor:ns-resize!important}
           <button data-exp="reset"><span>Start forfra…</span><small>Nulstil til appens startindhold – med backup først</small></button>
         </div>
       </div>
-      <button class="btn icon ghost" id="btn-help" title="Rundvisning" aria-label="Start rundvisning">?</button>
+      <button class="btn icon ghost" id="btn-help" title="Rundvisning" aria-label="Start rundvisning">?</button><button class="btn icon ghost" id="btn-theme" title="Skift mellem lys og mørk visning" aria-label="Skift mellem lys og mørk visning"></button>
       <span class="save" id="save-status" data-s="local">Gemt i browseren</span>
       <a class="proto" href="mailto:sse@nextkbh.dk?subject=Feedback%20p%C3%A5%20Regnbueskemaet" title="Skriv en mail med feedback">Prototype · Feedback til sse@nextkbh.dk</a>
       <button class="btn only-narrow" id="tg-lib">Bibliotek</button>
@@ -1402,7 +1402,7 @@ function detailHTML(c){
     <label class="toggle"><input type="checkbox" id="f-lock" data-f="locked" ${i.locked?'checked':''}> Lås blokken (kan ikke flyttes eller slettes)</label>
     ${i.ph?`<div class="guide">Pladsholder fra grovskemaet. Træk en aktivitet fra biblioteket ind over den – så erstatter aktiviteten pladsholderen.</div><div class="btnrow"><button class="btn sm" data-act="unph">Gør til almindelig blok</button></div>`:''}
     ${l&&l.guide?`<div class="sec"><h3>Vejledning fra biblioteket</h3><div class="guide">${esc(l.guide)}</div></div>`:''}
-    <div class="btnrow"><button class="btn sm" data-act="dup">Duplikér</button>${i.date?`<button class="btn sm" data-act="park">Parkér</button>`:''}<button class="btn sm" data-act="tolib">${l?'Opdatér i bibliotek':'Gem i bibliotek'}</button><button class="btn sm danger" data-act="del" ${i.locked?'disabled':''}>Slet</button></div>
+    <div class="btnrow"><button class="btn sm" data-act="dup">Duplikér</button>${i.date?`<button class="btn sm" data-act="park">Parkér</button>`:''}${l?`<button class="btn sm" data-act="tolibnew" title="Gem blokken som en ny aktivitet – den oprindelige bliver i biblioteket">Gem som ny aktivitet</button><button class="btn sm" data-act="tolib" title="Overskriv „${esc(l.name)}“ i biblioteket med blokkens indhold">Overskriv i bibliotek</button>`:`<button class="btn sm" data-act="tolib">Gem i bibliotek</button>`}<button class="btn sm danger" data-act="del" ${i.locked?'disabled':''}>Slet</button></div>
     ${l?`<div class="small muted">Fra biblioteket: <button class="btn sm ghost" data-golib="${l.id}">${esc(l.name)}</button></div>`:''}`;
   }
   if(s.type==='lib'){
@@ -1633,6 +1633,12 @@ function itemAction(a){
   if(a==='unph'){mutate(()=>{i.ph=false});return}
   if(a==='fullmod'){mutate(()=>{i.short=0});return}
   if(a==='park'){mutate(()=>{i.date=null});toast(`„${i.name}“ parkeret`);return}
+  if(a==='tolibnew'){
+    const nm=(prompt('Navn på den nye aktivitet i biblioteket:',i.name)||'').trim();if(!nm)return;
+    const dupe=state.library.some(x=>x.name.trim().toLowerCase()===nm.toLowerCase());
+    const n={id:uid(),name:nm,desc:i.desc,cat:i.cat,dur:i.dur,room:i.room||'',prereq:'',required:false,guide:'',links:clone(i.links||[]),images:(i.images||[]).slice()};
+    mutate(()=>{state.library.push(n);i.libId=n.id;i.name=nm});
+    toast(dupe?`Gemt som ny aktivitet – bemærk: der findes allerede en aktivitet med navnet „${nm}“`:`Gemt som ny aktivitet „${nm}“ – den oprindelige er uændret`);return}
   if(a==='tolib'){
     const l=libOf(i.libId);
     if(l){mutate(()=>{Object.assign(l,{name:i.name,desc:i.desc,cat:i.cat,dur:i.dur,room:i.room||l.room,links:clone(i.links||[]),images:(i.images||[]).slice()})});toast('Biblioteket er opdateret')}
@@ -2485,8 +2491,14 @@ function canvasDoc(ctx,k){
     addImage(src,f,x,y,w,h){const im=cacheImg(src);if(im.complete&&im.naturalWidth)ctx.drawImage(im,x*k,y*k,w*k,h*k)},
   }}
 let printHits=[];
+const THEMES=['auto','light','dark'],THEME_ICON={auto:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>',light:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',dark:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'},THEME_TXT={auto:'Følger computerens indstilling',light:'Lys visning',dark:'Mørk visning'};
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;const b=$('btn-theme');if(b){b.innerHTML=THEME_ICON[t]||THEME_ICON.auto;b.title=THEME_TXT[t]+' – klik for at skifte'}}
+function getTheme(){try{return localStorage.getItem('rb-theme')||'auto'}catch(e){return'auto'}}
+applyTheme(getTheme());
+document.addEventListener('click',e=>{if(!e.target.closest('#btn-theme'))return;const t=THEMES[(THEMES.indexOf(getTheme())+1)%3];try{localStorage.setItem('rb-theme',t)}catch(e){}applyTheme(t);toast(THEME_TXT[t])});
 function drawPrint(){
   const cv=$('printcv');if(!cv||!cv.offsetParent)return;const c=cur();const m=ui.weekMon;
+  const pp=cv.closest('.paper'),scl=$('scroller');if(pp&&scl){const top=pp.getBoundingClientRect().top-scl.getBoundingClientRect().top;const avail=scl.clientHeight-top-30;const maxW=pp.parentElement.clientWidth;pp.style.width=Math.min(maxW,Math.max(420,Math.floor(avail*297/210)))+'px'}
   const cssW=cv.clientWidth;const k=cssW/297;const dpr=window.devicePixelRatio||1;
   cv.width=Math.round(cssW*dpr);cv.height=Math.round(210*k*dpr);cv.style.height=(210*k)+'px';
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,cssW,210*k);
@@ -2552,14 +2564,23 @@ function drawWeekPage(doc,c,m,pi){
         let tw=iw-4;const pim=(i.images||[]).map(imgSrc).find(Boolean);let ar=4/3;
         if(pim){try{const pr=doc.getImageProperties(pim);if(pr&&pr.width&&pr.height)ar=pr.width/pr.height}catch(e){}}
         const LK=goodLinks(i).slice(0,3);const lkH=LK.length*3.2;
-        const lay=w=>{doc.setFont('helvetica','bold');doc.setFontSize(9);const nl=doc.splitTextToSize(pdfTxt(i.name),w).slice(0,3);doc.setFont('helvetica','normal');doc.setFontSize(7.5);const maxL=Math.max(0,Math.floor((ih-5-lkH-nl.length*3.6)/3.1));const dl=i.desc?doc.splitTextToSize(pdfTxt(i.desc),w).slice(0,maxL):[];return{nl,dl}};
-        let{nl,dl}=lay(tw);
+        /* teksten skaleres til blokken: så stor som muligt (16→9 pt), beskrivelsen lidt mindre; billedet får resten */
+        const LH=f=>f*0.3528*1.15;
+        const lay=(w,reserve)=>{const room=ih-2-(LK.length?lkH+1.5:0)-reserve;
+          for(const fs of [14,13,12,11,10,9]){const ds=Math.max(7.5,Math.round(fs*.8*2)/2);doc.setFont('helvetica','bold');doc.setFontSize(fs);if(pdfTxt(i.name).split(/\s+/).some(wd=>doc.getTextWidth(wd)>w))continue;const nl=doc.splitTextToSize(pdfTxt(i.name),w);if(nl.length>3)continue;
+            doc.setFont('helvetica','normal');doc.setFontSize(ds);const dl=i.desc?doc.splitTextToSize(pdfTxt(i.desc),w):[];const b0=1.6+fs*.3528;const bottom=b0+(nl.length-1)*LH(fs)+(dl.length?LH(fs)*.25+dl.length*LH(ds):0)+1;
+            if(bottom<=room)return{nl,dl,fs,ds,b0,bottom}}
+          doc.setFont('helvetica','bold');doc.setFontSize(9);const nl=doc.splitTextToSize(pdfTxt(i.name),w).slice(0,3);doc.setFont('helvetica','normal');doc.setFontSize(7.5);const b0=1.6+9*.3528;const maxL=Math.max(0,Math.floor((room-b0-(nl.length-1)*LH(9)-LH(9)*.25-1)/LH(7.5)));const dl=i.desc?doc.splitTextToSize(pdfTxt(i.desc),w).slice(0,maxL):[];
+          return{nl,dl,fs:9,ds:7.5,b0,bottom:b0+(nl.length-1)*LH(9)+(dl.length?LH(9)*.25+dl.length*LH(7.5):0)+1,min:true}};
+        const resv=pim?Math.max(12,Math.min(ih*.4,26)):0;
+        let T=lay(tw,resv);if(pim&&(T.min||ih-2-(LK.length?lkH+1.5:0)-T.bottom<12))T=lay(tw,0);
+        let{nl,dl}=T;
         /* billedet får pladsen under teksten (sidste prioritet); er der for lidt, lægges det lille i hjørnet som før */
-        if(pim){const top=iy+4.5+(nl.length-1)*3.7+(dl.length?3.7+(dl.length-1)*3.1:0)+2.5;const avH=iy+ih-2-(LK.length?lkH+1.5:0)-top;
+        if(pim){const top=iy+T.bottom+1;const avH=iy+ih-2-(LK.length?lkH+1.5:0)-top;
           if(avH>=12){let pw=iw-4,ph=pw/ar;if(ph>avH){ph=avH;pw=ph*ar}try{doc.addImage(pim,/^data:image\/png/.test(pim)?'PNG':'JPEG',ix+(iw-pw)/2,top,pw,ph,undefined,'FAST')}catch(e){}}
-          else if(iw>=40&&ih>=14){let pw=Math.min(iw*.42,26),ph=pw/ar;if(ph>ih-4){ph=ih-4;pw=ph*ar}try{doc.addImage(pim,/^data:image\/png/.test(pim)?'PNG':'JPEG',ix+iw-pw-1.5,iy+ih-ph-2,pw,ph,undefined,'FAST');tw=iw-4-pw-1.5;({nl,dl}=lay(tw))}catch(e){}}}
-        doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text(nl,ix+2,iy+4.5);
-        if(dl.length){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.text(dl,ix+2,iy+4.5+nl.length*3.7)}
+          else if(iw>=40&&ih>=14){let pw=Math.min(iw*.42,26),ph=pw/ar;if(ph>ih-4){ph=ih-4;pw=ph*ar}try{doc.addImage(pim,/^data:image\/png/.test(pim)?'PNG':'JPEG',ix+iw-pw-1.5,iy+ih-ph-2,pw,ph,undefined,'FAST');tw=iw-4-pw-1.5;T=lay(tw,0);({nl,dl}=T)}catch(e){}}}
+        doc.setFont('helvetica','bold');doc.setFontSize(T.fs);doc.text(nl,ix+2,iy+T.b0);
+        if(dl.length){doc.setFont('helvetica','normal');doc.setFontSize(T.ds);doc.text(dl,ix+2,iy+T.b0+(nl.length-1)*LH(T.fs)+LH(T.fs)*.25+LH(T.ds))}
         if(LK.length&&ih>=12){doc.setFont('helvetica','bold');doc.setFontSize(7);LK.forEach((l,j)=>{const ly=iy+ih-2-(LK.length-1-j)*3.2;const lab=doc.splitTextToSize(pdfTxt('> '+linkLabel(l)),tw)[0];doc.textWithLink(lab,ix+2,ly,{url:safeHref(l.url)});const w=doc.getTextWidth(lab);doc.setDrawColor(tc,tc,tc);doc.setLineWidth(.15);doc.line(ix+2,ly+.6,ix+2+w,ly+.6)})}}
     }
     let lx=10;doc.setFontSize(8);state.categories.filter(k=>k.id!=='fri').forEach(k=>{const[r,g,b]=hexRGB(k.color);doc.setFillColor(r,g,b);doc.roundedRect(lx,186,24,6,1.5,1.5,'F');const tc=textOn(k.color)==='#FFFFFF'?255:20;doc.setTextColor(tc,tc,tc);doc.setFont('helvetica','bold');doc.text(pdfTxt(k.name.toUpperCase()),lx+12,190,{align:'center'});lx+=26});
