@@ -462,9 +462,45 @@ body.resizing,body.resizing *{cursor:ns-resize!important}
   .wd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---- telefon: kun visning ---- */
+#mob{position:fixed;inset:0;z-index:900;background:var(--bg);color:var(--fg);overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--font-body)}
+#mob[hidden]{display:none}
+.mb-top{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:grid;gap:8px}
+.mb-row{display:flex;align-items:center;gap:8px}
+.mb-logo{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+.mb-ro{font-size:12.5px;color:var(--muted)}
+.mb-sel{width:100%;font:inherit;font-size:15px;padding:8px 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg)}
+.mb-seg{display:flex;background:var(--panel-2);border-radius:9px;padding:3px;gap:3px}
+.mb-seg button{flex:1;font:inherit;font-weight:700;font-size:14px;padding:7px;border:0;border-radius:7px;background:none;color:var(--muted)}
+.mb-seg button.on{background:var(--fg);color:var(--bg)}
+.mb-nav{display:flex;align-items:center;gap:8px}
+.mb-nav h2{flex:1;margin:0;font-size:17px;text-align:center;line-height:1.2}
+.mb-nav h2 small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.mb-btn{font:inherit;font-weight:700;font-size:14px;padding:9px 12px;border-radius:9px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--fg);min-width:44px;min-height:40px}
+.mb-btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.mb-body{padding:14px 16px 24px;display:grid;gap:10px}
+.mb-card{border-radius:12px;padding:12px 14px;display:grid;gap:6px;box-shadow:var(--shadow)}
+.mb-card .t{font-size:12.5px;font-weight:700;opacity:.85;font-family:var(--font-mono)}
+.mb-card h3{margin:0;font-size:18px;line-height:1.25}
+.mb-card p{margin:0;font-size:14.5px;line-height:1.4;white-space:pre-line}
+.mb-card img{max-width:100%;max-height:180px;object-fit:contain;justify-self:start;border-radius:8px}
+.mb-card a{color:inherit;font-weight:700;font-size:14px}
+.mb-note{border:1px dashed var(--line-2);border-radius:12px;padding:14px;color:var(--muted);font-size:14.5px;line-height:1.45}
+.mb-info{background:var(--warn-soft);color:var(--fg);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.45;display:grid;gap:8px}
+.mb-day{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;text-align:left;font:inherit;color:inherit;width:100%}
+.mb-day.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.mb-day b{font-size:15px}
+.mb-day .r{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.mb-day .r i{width:10px;height:10px;border-radius:3px;flex:none;align-self:center}
+.mb-day .r span:first-of-type{font-family:var(--font-mono);font-size:12px;color:var(--muted);min-width:84px}
+.mb-foot{display:grid;justify-items:center;gap:4px;padding:0 16px 30px}
+.mb-foot button{font:inherit;font-size:13.5px;color:var(--muted);background:none;border:0;text-decoration:underline;padding:6px}
+#mob-back{position:fixed;right:12px;bottom:12px;z-index:800;font:inherit;font-weight:700;font-size:13px;padding:9px 12px;border-radius:20px;border:1px solid var(--line-2);background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+#mob-back[hidden]{display:none}
 </style>
 </head>
 <body>
+<div id="mob" hidden></div><button id="mob-back" hidden>Mobilvisning</button><input type="file" id="mob-in" accept=".json,application/json" hidden>
 
 
 <div class="app">
@@ -2749,14 +2785,77 @@ const ICON={img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 let toastT=null;
 function toast(msg,act,fn){const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${act?`<button>${esc(act)}</button>`:''}`;t.hidden=false;if(act)t.querySelector('button').onclick=()=>{t.hidden=true;fn()};clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,act?6000:2600)}
 
+/* ================= telefon: kun visning ================= */
+/* På en telefon vises skemaet uden redigering. Arbejdsfilen læses kun – den overskrives aldrig herfra. */
+const MOB={view:'day',date:null,file:null,on:false};
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function isPhone(){if(/[?#&]mobil\b/.test(location.search+location.hash))return true;return matchMedia('(max-width: 760px)').matches&&matchMedia('(pointer: coarse)').matches}
+function isTablet(){return !isPhone()&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(pointer: fine)').matches}
+function mobTimes(c,i){return slotTime(i.slot,i.dur,itemShort(c,i))}
+function mobFixDate(c,d){if(d<c.start)d=c.start;if(d>c.end)d=c.end;while(wd(d)>4)d=add(d,1);if(d>c.end){d=c.end;while(wd(d)>4)d=add(d,-1)}return d}
+function mobToday(){return S(new Date(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())))}
+function mobCard(c,i){const k=catOf(i.cat);const fg=textOn(k.color);const img=(i.images||[]).map(imgSrc).find(Boolean);const LK=goodLinks(i);
+  return `<article class="mb-card" style="background:${k.color};color:${fg}"><div class="t">${mobTimes(c,i)} · ${esc(k.name)}</div><h3>${esc(i.name)}</h3>${i.desc?`<p>${esc(i.desc)}</p>`:''}${img?`<img src="${img}" alt="">`:''}${LK.map(l=>`<a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener">› ${esc(linkLabel(l))}</a>`).join('')}</article>`}
+function mobDayItems(c,d){return c.items.filter(i=>i.date===d).sort((a,b)=>a.slot-b.slot)}
+function renderMob(){
+  const el=$('mob');if(!MOB.on){el.hidden=true;return}el.hidden=false;
+  const c=cur();if(!MOB.date)MOB.date=mobFixDate(c,mobToday());MOB.date=mobFixDate(c,MOB.date);
+  const d=MOB.date,m=monOf(d),isEx=!MOB.file;
+  const courses=Object.values(state.courses);
+  const head=`<header class="mb-top"><div class="mb-row"><div class="mb-logo"><svg width="26" height="16" viewBox="0 0 26 16"><path d="M2 15a11 11 0 0 1 22 0" fill="none" stroke="#E5484D" stroke-width="3"/><path d="M5.5 15a7.5 7.5 0 0 1 15 0" fill="none" stroke="#F5D42C" stroke-width="3"/><path d="M9 15a4 4 0 0 1 8 0" fill="none" stroke="#22A8E6" stroke-width="3"/></svg>Regnbueskema</div><button class="mb-btn" data-mb="open">Åbn fil</button></div>
+    <div class="mb-ro">Kun visning – skemaet redigeres på PC'en${MOB.file?` · ${esc(MOB.file)}`:''}</div>
+    ${courses.length>1?`<select class="mb-sel" data-mb="course" aria-label="Vælg forløb">${courses.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+    <div class="mb-seg" role="tablist"><button data-mb="v-day" class="${MOB.view==='day'?'on':''}">Dag</button><button data-mb="v-week" class="${MOB.view==='week'?'on':''}">Uge</button></div>
+    <div class="mb-nav"><button class="mb-btn" data-mb="prev" aria-label="Forrige">◀</button><h2>${MOB.view==='day'?`${WD_LONG[wd(d)]} ${shortDate(d)}<small>uge ${isoWeek(d)}${(c.days[d]||{}).teacher?' · '+esc(c.days[d].teacher):''}</small>`:`Uge ${isoWeek(m)}<small>${weekRange(m)}</small>`}</h2><button class="mb-btn" data-mb="next" aria-label="Næste">▶</button></div></header>`;
+  let body='';
+  if(isEx)body+=`<div class="mb-info"><div>Du ser <b>eksemplet</b>. Tryk <b>Åbn fil</b> og vælg din arbejdsfil (fx Regnbueskema.json i OneDrive) for at se dine egne skemaer.</div><button class="mb-btn pri" data-mb="open">Åbn arbejdsfil</button></div>`;
+  if(MOB.view==='day'){
+    const p=periodOn(c,d);const L=mobDayItems(c,d);
+    if(p)body+=`<div class="mb-note"><b>${esc(p.label||PTYPES[p.type])}</b></div>`;
+    body+=L.length?L.map(i=>mobCard(c,i)).join(''):(p?'':`<div class="mb-note">Ingen aktiviteter i skemaet denne dag.</div>`);
+    if(d!==mobFixDate(c,mobToday())&&mobToday()>=c.start&&mobToday()<=c.end)body+=`<button class="mb-btn" data-mb="today">Gå til i dag</button>`;
+  }else{
+    for(let k=0;k<5;k++){const dd=add(m,k);if(!inRange(c,dd))continue;const p=periodOn(c,dd);const L=mobDayItems(c,dd);
+      body+=`<button class="mb-day ${dd===mobToday()?'today':''}" data-mb="day" data-d="${dd}"><b>${WD_LONG[k]} ${shortDate(dd)}${(c.days[dd]||{}).teacher?` <span class="mb-ro">· ${esc(c.days[dd].teacher)}</span>`:''}</b>${p?`<div class="r">${esc(p.label||PTYPES[p.type])}</div>`:''}${L.map(i=>`<div class="r"><i style="background:${catOf(i.cat).color}"></i><span>${mobTimes(c,i)}</span><span>${esc(i.name)}</span></div>`).join('')||(p?'':'<div class="r mb-ro">Ingen aktiviteter</div>')}</button>`}
+  }
+  el.innerHTML=head+`<main class="mb-body">${body}</main><div class="mb-foot"><button data-mb="full">Vis fuld skemabygger alligevel</button></div>`;
+}
+function mobStep(n){const c=cur();if(MOB.view==='week'){MOB.date=mobFixDate(c,add(monOf(MOB.date),7*n));}else{let d=MOB.date;do{d=add(d,n)}while(wd(d)>4);MOB.date=d<c.start||d>c.end?MOB.date:d}renderMob();$('mob').scrollTop=0}
+async function mobLoadText(txt,name){const o=JSON.parse(txt);
+  if(o&&o.kind==='workspace'&&o.state&&o.state.courses){state=o.state;state.categories=state.categories||defaultCategories();state.library=state.library||[];if(!state.courses[state.currentId])state.currentId=Object.keys(state.courses)[0];
+    const pick=lsGet('rb-mob-course');if(pick&&state.courses[pick])state.currentId=pick;MOB.file=name||'arbejdsfil';MOB.date=null;return true}
+  if(o&&o.app==='regnbueskema'&&o.course){const c=o.course;c.id=c.id||uid();state={courses:{[c.id]:c},currentId:c.id,library:o.library||[],categories:o.categories||state.categories,imgs:o.imgs||{}};MOB.file=name||'projektfil';MOB.date=null;return true}
+  return false}
+$('mob').addEventListener('click',e=>{const b=e.target.closest('[data-mb]');if(!b)return;const a=b.dataset.mb;
+  if(a==='open')$('mob-in').click();
+  else if(a==='prev')mobStep(-1);else if(a==='next')mobStep(1);
+  else if(a==='v-day'){MOB.view='day';renderMob()}else if(a==='v-week'){MOB.view='week';renderMob()}
+  else if(a==='day'){MOB.date=b.dataset.d;MOB.view='day';renderMob();$('mob').scrollTop=0}
+  else if(a==='today'){MOB.date=null;renderMob()}
+  else if(a==='full'){lsSet('rb-mobile','full');MOB.on=false;renderMob();$('mob-back').hidden=false;if(MOB.file){loadLocalAfterMob()}renderAll()}
+});
+$('mob').addEventListener('change',e=>{if(e.target.dataset.mb==='course'){state.currentId=e.target.value;lsSet('rb-mob-course',e.target.value);MOB.date=null;renderMob()}});
+$('mob-in').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{const txt=await f.text();if(!(await mobLoadText(txt,f.name)))throw 0;await kvSet('mobws',{txt,name:f.name,at:Date.now()});renderMob();toast(`${f.name} er åbnet – kun visning`)}catch(err){toast('Filen kunne ikke læses som et regnbueskema')}});
+$('mob-back').addEventListener('click',()=>{lsSet('rb-mobile',null);$('mob-back').hidden=true;startMob()});
+let _mx=null;$('mob').addEventListener('touchstart',e=>{_mx=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+$('mob').addEventListener('touchend',e=>{if(!_mx)return;const t=e.changedTouches[0];const dx=t.clientX-_mx[0],dy=t.clientY-_mx[1];_mx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5)mobStep(dx<0?1:-1)},{passive:true});
+/* filen åbnet på telefonen må ikke blandes med browserens eget lager, hvis man skifter til den fulde skemabygger */
+function loadLocalAfterMob(){const sv=loadLocal();state=sv||seed();if(!state.courses[state.currentId])state.currentId=Object.keys(state.courses)[0];MOB.file=null;resetUI()}
+async function startMob(){MOB.on=true;const sv=await kvGet('mobws');if(sv&&sv.txt){try{await mobLoadText(sv.txt,sv.name)}catch(e){}}renderMob()}
+
 /* ================= start ================= */
 const _saved=loadLocal();state=_saved||seed();
 if(!state.courses[state.currentId])state.currentId=Object.keys(state.courses)[0];
 renderAll();
 if(!STANDALONE)setSave('local','Gemt i browseren');
 if(STANDALONE)initFile();else{initCloud();initDownloads()}
+const _phone=isPhone()&&lsGet('rb-mobile')!=='full';
+if(_phone)startMob();else if(isPhone())$('mob-back').hidden=false;
+if(isTablet()&&!lsGet('rb-tablet-note'))setTimeout(()=>{lsSet('rb-tablet-note','1');toast('På en tablet gemmes ændringer kun på denne enhed. Gem en projektfil (Filer) for at flytte dem til PC’en.')},1500);
 let seenTour=false;try{seenTour=!!localStorage.getItem(T_KEY)}catch(e){}
-if(!_saved)setTimeout(()=>{if($('modal').hidden&&tourI===null)showWelcome()},500);
+if(_phone){}else if(!_saved)setTimeout(()=>{if($('modal').hidden&&tourI===null)showWelcome()},500);
 else if(!seenTour)setTimeout(()=>{if($('modal').hidden&&tourI===null)startTour(0)},700);
 </script>
 
