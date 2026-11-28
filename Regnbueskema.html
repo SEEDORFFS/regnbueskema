@@ -2661,11 +2661,21 @@ async function fileOpen(){
 }
 async function resumeFile(){
   const h=pendingHandle;if(!h)return;
-  try{if(await h.requestPermission({mode:'readwrite'})!=='granted')return;
-    pendingHandle=null;let o=null;try{o=JSON.parse(await (await h.getFile()).text())}catch(e){}
+  try{if(await h.requestPermission({mode:'readwrite'})!=='granted'){fileTrouble(h.name,'denied');return}
+    let o=null,gone=false;try{o=JSON.parse(await (await h.getFile()).text())}catch(e){gone=e&&e.name==='NotFoundError'}
+    if(gone){fileTrouble(h.name,'gone');return}
+    pendingHandle=null;
     fh=h;if(o&&o.kind==='workspace'&&o.state&&o.state.courses&&(o.state.savedAt||0)>=(state.savedAt||0))loadWorkspace(o.state);else{if(state.imgsMissing&&o&&o.state&&o.state.imgs){state.imgs=Object.assign({},o.state.imgs,state.imgs||{})}delete state.imgsMissing;await writeFile();renderAll()}
     setFileStatus();toast('Gemt i '+fh.name+' – appen gemmer nu automatisk')}
   catch(e){pendingHandle=null;setFileStatus()}
+}
+/* når appen ikke kan komme til filen: forklar hvorfor og giv to veje videre */
+function fileTrouble(name,why){
+  openModal(`<div class="modal-h"><div><h2>Appen kan ikke gemme i ${esc(name)}</h2></div><button type="button" class="btn ghost icon" data-close aria-label="Luk">✕</button></div>
+  <div class="modal-b" style="display:grid;gap:10px;font-size:15px;line-height:1.5"><p style="margin:0">${why==='gone'?'Filen er flyttet, omdøbt eller slettet siden sidst.':'Browseren fik ikke lov til at gemme i filen – måske blev der klikket „Tillad ikke“, eller beskeden forsvandt.'}</p><p style="margin:0">Dit arbejde er ikke tabt – det ligger i browseren. Find filen igen, så gemmes det i den.</p></div>
+  <div class="modal-f"><button type="button" class="btn" id="ft-new">Gem i en ny fil</button><button type="button" class="btn primary" id="ft-find">Find filen</button></div>`);
+  $('ft-find').onclick=async()=>{closeModal();try{const[h]=await window.showOpenFilePicker({types:WS_TYPES});pendingHandle=h;await kvSet('fh',h);await resumeFile()}catch(e){if(e&&e.name!=='AbortError')toast('Filen kunne ikke åbnes')}};
+  $('ft-new').onclick=()=>{closeModal();fileConnectNow()};
 }
 async function initFile(){
   document.querySelectorAll('.sa-only').forEach(x=>x.hidden=false);
