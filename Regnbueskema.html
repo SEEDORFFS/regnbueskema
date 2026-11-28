@@ -67,7 +67,7 @@ textarea{resize:vertical;min-height:64px;width:100%}
 .proto{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#5A3A00;background:#FFD54A;border-radius:999px;padding:4px 11px;text-decoration:none;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.15)}
 .proto:hover{background:#FFC61A}
 .proto::before{content:'';width:7px;height:7px;border-radius:50%;background:#E5484D}
-.save{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+.save{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
 .save::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .save[data-s=saving]::before{background:var(--warn)}
 .save[data-s=local]::before{background:var(--muted)}
@@ -2634,10 +2634,11 @@ async function kvSet(k,v){try{const db=await idb();await new Promise(r=>{const t
 async function kvGet(k){try{const db=await idb();return await new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
 function resetUI(){ui.sel=null;ui.weekMon=null;ui.focusDate=null;undoStack.length=0;redoStack.length=0;if(!state.courses[state.currentId])state.currentId=Object.keys(state.courses)[0]}
 function loadWorkspace(st){state=st;state.categories=state.categories||defaultCategories();state.library=state.library||[];resetUI();saveLocal();renderAll();if(fh)fileSaveSoon()}
-async function writeFile(){if(!fh)return;if(state.imgsMissing)throw new Error('imgs');const w=await fh.createWritable();await w.write(JSON.stringify({app:'regnbueskema',kind:'workspace',version:1,saved:new Date().toISOString(),state:stateForSave()}));await w.close()}
-function fileSaveSoon(){clearTimeout(fileTimer);setSave('saving',fh?'Gemt i '+fh.name:'Gemmer…');fileTimer=setTimeout(async()=>{if(fileBusy){fileSaveSoon();return}fileBusy=true;try{await writeFile();setFileStatus()}catch(e){fh=null;setSave('warn','Kunne ikke gemme i filen – klik for at vælge igen')}fileBusy=false},700)}
+async function writeFile(){if(!fh)return;if(state.imgsMissing)throw new Error('imgs');const w=await fh.createWritable();await w.write(JSON.stringify({app:'regnbueskema',kind:'workspace',version:1,saved:new Date().toISOString(),state:stateForSave()}));await w.close();lastFileSave=new Date()}
+let lastFileSave=null;const savedTxt=()=>'Gemt i '+fh.name+(lastFileSave?' · kl. '+lastFileSave.getHours()+'.'+String(lastFileSave.getMinutes()).padStart(2,'0'):'');
+function fileSaveSoon(){clearTimeout(fileTimer);setSave('saving',fh?savedTxt():'Gemmer…');fileTimer=setTimeout(async()=>{if(fileBusy){fileSaveSoon();return}fileBusy=true;try{await writeFile();setFileStatus()}catch(e){fh=null;setSave('warn','Kunne ikke gemme i filen – klik for at vælge igen')}fileBusy=false},700)}
 let _fileMode=null;
-function setFileStatus(){const m=fh?'file':pendingHandle?'pending':'none';if(_fileMode!==null&&m!==_fileMode){_fileMode=m;const ae=document.activeElement;if(!(ae&&$('right-body').contains(ae)&&ae.matches('input,textarea,select')))renderRight()}_fileMode=m;if(fh)setSave('ok','Gemt i '+fh.name);else if(pendingHandle)setSave('warn','Klik for at fortsætte i '+pendingHandle.name);else setSave('warn',fsOK?'Kun i browseren – klik for at gemme i en fil':'Kun i browseren – husk „Gem projektfil“')}
+function setFileStatus(){const m=fh?'file':pendingHandle?'pending':'none';if(_fileMode!==null&&m!==_fileMode){_fileMode=m;const ae=document.activeElement;if(!(ae&&$('right-body').contains(ae)&&ae.matches('input,textarea,select')))renderRight()}_fileMode=m;if(fh)setSave('ok',savedTxt());else if(pendingHandle)setSave('warn','Ikke gemt endnu – klik for at gemme i '+pendingHandle.name);else setSave('warn',fsOK?'Kun i browseren – klik for at gemme i en fil':'Kun i browseren – husk „Gem projektfil“')}
 /* hjælpetekst før gem-vinduet: filen skal ligge i OneDrive, så telefonvisningen kan finde den */
 function fileConnect(){
   if(!fsOK||state.imgsMissing)return fileConnectNow();
@@ -2663,7 +2664,7 @@ async function resumeFile(){
   try{if(await h.requestPermission({mode:'readwrite'})!=='granted')return;
     pendingHandle=null;let o=null;try{o=JSON.parse(await (await h.getFile()).text())}catch(e){}
     fh=h;if(o&&o.kind==='workspace'&&o.state&&o.state.courses&&(o.state.savedAt||0)>=(state.savedAt||0))loadWorkspace(o.state);else{if(state.imgsMissing&&o&&o.state&&o.state.imgs){state.imgs=Object.assign({},o.state.imgs,state.imgs||{})}delete state.imgsMissing;await writeFile();renderAll()}
-    setFileStatus();toast('Autogem er slået til')}
+    setFileStatus();toast('Gemt i '+fh.name+' – appen gemmer nu automatisk')}
   catch(e){pendingHandle=null;setFileStatus()}
 }
 async function initFile(){
